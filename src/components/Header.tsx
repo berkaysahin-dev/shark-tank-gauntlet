@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { KeyRound, RotateCcw } from "lucide-react";
+import { KeyRound, RotateCcw, Star } from "lucide-react";
 import { Language, translations } from "@/locales/i18n";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { LanguageToggle } from "@/components/ui/LanguageToggle";
@@ -128,6 +128,17 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             )}
 
+            <a
+              href="https://github.com/berkaysahin-dev/shark-tank-gauntlet"
+              target="_blank"
+              rel="noopener noreferrer"
+              title={t.github}
+              className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface hover:bg-surface-hover border border-border text-foreground text-[11px] font-medium transition-all active:scale-95 whitespace-nowrap select-none"
+            >
+              <Star size={11} className="text-amber-500" />
+              <span>Star</span>
+            </a>
+
             <button
               type="button"
               onClick={onOpenKeys}
@@ -228,6 +239,16 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
 
             <div className="pt-6 border-t border-border flex items-center justify-between gap-3">
+              <a
+                href="https://github.com/berkaysahin-dev/shark-tank-gauntlet"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setMenuOpen(false)}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-surface border border-border text-foreground text-xs font-medium active:scale-95 transition-all"
+              >
+                <Star size={13} className="text-amber-500" />
+                <span>GitHub</span>
+              </a>
               <button
                 type="button"
                 onClick={() => {

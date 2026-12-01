@@ -69,6 +69,8 @@ export interface Translations {
     remedyTitle: string;
     copyShareText: string;
     downloadCard: string;
+    shareOnX: string;
+    starOnGithub: string;
     copied: string;
     resetButton: string;
     shareTemplate: (name: string, convinced: number, total: number, avg: number, verdict: string, vuln: string) => string;
@@ -173,6 +175,8 @@ export const translations: Record<Language, Translations> = {
       remedyTitle: "How to Fix It",
       copyShareText: "Share Result",
       downloadCard: "Download Card (PNG)",
+      shareOnX: "Post on X",
+      starOnGithub: "Star on GitHub",
       copied: "Copied!",
       resetButton: "Try Another Pitch",
       shareTemplate: (name, convinced, total, avg, verdict, vuln) =>
@@ -278,6 +282,8 @@ export const translations: Record<Language, Translations> = {
       remedyTitle: "Nasıl Düzeltilir?",
       copyShareText: "Sonucu Paylaş",
       downloadCard: "Kartı İndir (PNG)",
+      shareOnX: "X'te Paylaş",
+      starOnGithub: "GitHub'da Yıldızla",
       copied: "Kopyalandı!",
       resetButton: "Yeni Fikir Test Et",
       shareTemplate: (name, convinced, total, avg, verdict, vuln) =>

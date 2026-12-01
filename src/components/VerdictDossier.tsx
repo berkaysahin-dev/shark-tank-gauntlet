@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Check, X, RotateCcw, Share2, Download, Award, AlertTriangle, ShieldAlert, Sparkles, CheckCircle2, XCircle, FileCheck } from "lucide-react";
+import { Check, X, RotateCcw, Share2, Download, Award, AlertTriangle, ShieldAlert, Sparkles, CheckCircle2, XCircle, FileCheck, ExternalLink, Star } from "lucide-react";
 import { PitchData, TurnExchange, JurorRuntimeState, VerdictSummary } from "@/types/gauntlet";
 import { JURORS } from "@/config/personas";
 import { Language, translations } from "@/locales/i18n";
@@ -265,47 +265,72 @@ export const VerdictDossier: React.FC<VerdictDossierProps> = ({
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-border">
-            <div className="flex flex-col sm:flex-row items-center gap-2.5 w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={handleCopyShare}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-xs sm:text-sm font-medium shadow-[0_4px_16px_rgba(0,113,227,0.3)] hover:shadow-[0_6px_24px_rgba(0,113,227,0.4)] active:scale-95 transition-all cursor-pointer select-none"
-              >
-                {copied ? (
-                  <>
-                    <Check size={15} />
-                    <span>{t.copied}</span>
-                  </>
-                ) : (
-                  <>
-                    <Share2 size={15} />
-                    <span>{t.copyShareText}</span>
-                  </>
-                )}
-              </button>
+          <div className="flex flex-col gap-4 pt-4 border-t border-border">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={handleCopyShare}
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-xs sm:text-sm font-medium shadow-[0_4px_16px_rgba(0,113,227,0.3)] hover:shadow-[0_6px_24px_rgba(0,113,227,0.4)] active:scale-95 transition-all cursor-pointer select-none"
+                >
+                  {copied ? (
+                    <>
+                      <Check size={15} />
+                      <span>{t.copied}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Share2 size={15} />
+                      <span>{t.copyShareText}</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTurnTick();
+                    downloadRoastCardPng({ pitch, verdict, jurorStates, history, lang });
+                  }}
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full border border-border bg-background hover:bg-surface-hover text-foreground text-xs sm:text-sm font-medium active:scale-95 transition-all cursor-pointer select-none"
+                >
+                  <Download size={15} className="text-accent" />
+                  <span>{t.downloadCard}</span>
+                </button>
+
+                <a
+                  href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => playTurnTick()}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full border border-border bg-background hover:bg-surface-hover text-foreground text-xs sm:text-sm font-medium active:scale-95 transition-all select-none"
+                >
+                  <span>{t.shareOnX}</span>
+                  <ExternalLink size={13} className="text-muted" />
+                </a>
+              </div>
 
               <button
                 type="button"
-                onClick={() => {
-                  playTurnTick();
-                  downloadRoastCardPng({ pitch, verdict, jurorStates, history, lang });
-                }}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full border border-border bg-background hover:bg-surface-hover text-foreground text-xs sm:text-sm font-medium active:scale-95 transition-all cursor-pointer select-none"
+                onClick={onReset}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full border border-border bg-surface hover:bg-surface-hover text-foreground text-xs sm:text-sm font-medium active:scale-95 transition-all cursor-pointer select-none"
               >
-                <Download size={15} className="text-accent" />
-                <span>{t.downloadCard}</span>
+                <RotateCcw size={15} />
+                <span>{t.resetButton}</span>
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={onReset}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full border border-border bg-surface hover:bg-surface-hover text-foreground text-xs sm:text-sm font-medium active:scale-95 transition-all cursor-pointer select-none"
-            >
-              <RotateCcw size={15} />
-              <span>{t.resetButton}</span>
-            </button>
+            <div className="flex items-center justify-center sm:justify-start">
+              <a
+                href="https://github.com/berkaysahin-dev/shark-tank-gauntlet"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-foreground transition-colors"
+              >
+                <Star size={13} className="text-amber-500" />
+                <span>{t.starOnGithub}</span>
+              </a>
+            </div>
           </div>
         </div>
       </div>
