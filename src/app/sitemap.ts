@@ -1,16 +1,17 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/config/site";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
-      url: "https://gauntlet.berkaysahin.net",
+      url: SITE_URL,
       lastModified: new Date(),
       changeFrequency: "weekly",
       priority: 1.0,
       alternates: {
         languages: {
-          en: "https://gauntlet.berkaysahin.net",
-          tr: "https://gauntlet.berkaysahin.net",
+          en: SITE_URL,
+          tr: SITE_URL,
         },
       },
     },

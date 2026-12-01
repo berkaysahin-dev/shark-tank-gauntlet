@@ -24,7 +24,7 @@ const geistMono = Geist_Mono({
   display: "swap",
 });
 
-const SITE_URL = "https://gauntlet.berkaysahin.net";
+import { SITE_URL } from "@/config/site";
 
 export const viewport: Viewport = {
   themeColor: "#ffffff",

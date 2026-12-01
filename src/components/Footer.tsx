@@ -1,18 +1,23 @@
 "use client";
 
-import React from "react";
+import React, { useSyncExternalStore } from "react";
 import { Shield } from "lucide-react";
 import { Language, translations } from "@/locales/i18n";
 import { AppleDivider } from "@/components/ui/AppleDivider";
+import { getClientHostLabel } from "@/config/site";
 
 interface FooterProps {
   lang: Language;
 }
 
+const emptySubscribe = () => () => {};
+
 export const Footer: React.FC<FooterProps> = ({ lang }) => {
   const t = translations[lang].footer;
   const isTr = lang === "tr";
   const year = new Date().getFullYear();
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const hostLabel = mounted ? getClientHostLabel() : "gauntlet.berkaysahin.net";
 
   return (
     <footer className="mt-4 sm:mt-8 bg-background">
@@ -29,7 +34,7 @@ export const Footer: React.FC<FooterProps> = ({ lang }) => {
           <p>
             Copyright © {year} Berkay Şahin. {t.rights}
           </p>
-          <span className="text-muted/70">gauntlet.berkaysahin.net</span>
+          <span className="text-muted/70">{hostLabel}</span>
         </div>
       </div>
     </footer>

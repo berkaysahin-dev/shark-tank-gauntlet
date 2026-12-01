@@ -1,6 +1,7 @@
 import { PitchData, JurorRuntimeState, VerdictSummary, TurnExchange } from "@/types/gauntlet";
 import { JURORS } from "@/config/personas";
 import { Language } from "@/locales/i18n";
+import { getClientHostLabel } from "@/config/site";
 
 function wrapCanvasText(
   ctx: CanvasRenderingContext2D,
@@ -224,7 +225,7 @@ export function downloadRoastCardPng(params: {
   // Footer
   ctx.fillStyle = "#71717a";
   ctx.font = "500 16px -apple-system, BlinkMacSystemFont, Inter, sans-serif";
-  ctx.fillText("gauntlet.berkaysahin.net  ·  Test your startup before real customers say no.", 76, 566);
+  ctx.fillText(`${getClientHostLabel()}  ·  Test your startup before real customers say no.`, 76, 566);
 
   ctx.fillStyle = "#2997ff";
   ctx.font = "600 16px -apple-system, BlinkMacSystemFont, Inter, sans-serif";

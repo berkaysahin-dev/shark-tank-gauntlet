@@ -1,12 +1,15 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { KeyRound, RotateCcw, Star } from "lucide-react";
 import { Language, translations } from "@/locales/i18n";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { LanguageToggle } from "@/components/ui/LanguageToggle";
 import { cn } from "@/lib/utils";
+import { isOfficialHostedSite, REPO_URL } from "@/config/site";
+
+const emptySubscribe = () => () => {};
 
 interface HeaderProps {
   lang: Language;
@@ -28,6 +31,8 @@ export const Header: React.FC<HeaderProps> = ({
   const t = translations[lang].header;
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const showAuthorNav = mounted ? isOfficialHostedSite() : true;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16);
@@ -45,11 +50,13 @@ export const Header: React.FC<HeaderProps> = ({
 
   const isSolid = scrolled || menuOpen;
 
-  const externalLinks = [
-    { label: t.mainSite, href: "https://berkaysahin.net" },
-    { label: t.blog, href: "https://berkaysahin.net/blog" },
-    { label: t.contact, href: "https://berkaysahin.net/contact" },
-  ];
+  const externalLinks = showAuthorNav
+    ? [
+        { label: t.mainSite, href: "https://berkaysahin.net" },
+        { label: t.blog, href: "https://berkaysahin.net/blog" },
+        { label: t.contact, href: "https://berkaysahin.net/contact" },
+      ]
+    : [];
 
   const linkClass = (active?: boolean) =>
     cn(
@@ -73,22 +80,35 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="max-w-4xl mx-auto px-4 sm:px-6 md:px-8 h-12 flex items-center justify-between gap-3">
           {/* Apple-style Monogram + Subdomain Indicator */}
           <div className="flex items-center gap-2 shrink-0">
-            <a
-              href="https://berkaysahin.net"
-              className="flex items-center gap-0.5 text-[14px] font-semibold tracking-tight text-foreground hover:opacity-85 transition-opacity"
-              aria-label="berkaysahin.net"
-            >
-              <span>berkay</span>
-              <span className="text-accent text-[16px] leading-none">.</span>
-            </a>
-            <span className="text-border text-xs select-none">/</span>
-            <button
-              type="button"
-              onClick={onReset}
-              className="text-[12px] font-medium text-muted hover:text-foreground transition-colors cursor-pointer whitespace-nowrap"
-            >
-              gauntlet
-            </button>
+            {showAuthorNav ? (
+              <>
+                <a
+                  href="https://berkaysahin.net"
+                  className="flex items-center gap-0.5 text-[14px] font-semibold tracking-tight text-foreground hover:opacity-85 transition-opacity"
+                  aria-label="berkaysahin.net"
+                >
+                  <span>berkay</span>
+                  <span className="text-accent text-[16px] leading-none">.</span>
+                </a>
+                <span className="text-border text-xs select-none">/</span>
+                <button
+                  type="button"
+                  onClick={onReset}
+                  className="text-[12px] font-medium text-muted hover:text-foreground transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  gauntlet
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={onReset}
+                className="flex items-center gap-1 text-[14px] font-semibold tracking-tight text-foreground hover:opacity-85 transition-opacity cursor-pointer whitespace-nowrap"
+              >
+                <span>The Gauntlet</span>
+                <span className="text-accent text-[16px] leading-none">.</span>
+              </button>
+            )}
           </div>
 
           {/* Center Navigation Links (Apple Style) */}
@@ -129,7 +149,7 @@ export const Header: React.FC<HeaderProps> = ({
             )}
 
             <a
-              href="https://github.com/berkaysahin-dev/shark-tank-gauntlet"
+              href={REPO_URL}
               target="_blank"
               rel="noopener noreferrer"
               title={t.github}
@@ -240,7 +260,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             <div className="pt-6 border-t border-border flex items-center justify-between gap-3">
               <a
-                href="https://github.com/berkaysahin-dev/shark-tank-gauntlet"
+                href={REPO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setMenuOpen(false)}

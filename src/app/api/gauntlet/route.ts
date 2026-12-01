@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { sanitizeUserInput } from "@/lib/security";
 import { buildEvaluationPrompt, buildObjectionPrompt, buildVerdictPrompt } from "@/lib/prompts";
 import { checkAndConsumeFreeAiQuota, extractClientIp, peekFreeAiQuota } from "@/lib/rateLimit";
+import { JURORS } from "@/config/personas";
 import {
   simulateInitialObjection,
   simulateEvaluation,
@@ -25,6 +26,94 @@ interface GenerateOptions {
 interface ProviderCallResult {
   text: string | null;
   errorType?: "invalid_key" | "rate_limited" | "provider_error";
+}
+
+function isAllowedRequestOrigin(req: NextRequest): boolean {
+  const secFetchSite = req.headers.get("sec-fetch-site");
+  if (secFetchSite === "cross-site") {
+    return false;
+  }
+
+  const origin = req.headers.get("origin");
+  if (!origin) {
+    return true;
+  }
+
+  try {
+    const originHost = new URL(origin).host.toLowerCase();
+    const requestHost = (req.headers.get("x-forwarded-host") || req.headers.get("host") || "").toLowerCase();
+    if (!requestHost) return true;
+    return originHost === requestHost;
+  } catch {
+    return false;
+  }
+}
+
+function resolveCanonicalJuror(input: unknown): JurorConfig | null {
+  if (!input || typeof input !== "object") return null;
+  const candidateId = (input as { id?: unknown }).id;
+  if (typeof candidateId !== "string") return null;
+  return JURORS.find((j) => j.id === candidateId) ?? null;
+}
+
+function sanitizePitch(input: unknown): PitchData | null {
+  if (!input || typeof input !== "object") return null;
+  const raw = input as Record<string, unknown>;
+  const productName = sanitizeUserInput(typeof raw.productName === "string" ? raw.productName : "", 120);
+  const oneLiner = sanitizeUserInput(typeof raw.oneLiner === "string" ? raw.oneLiner : "", 400);
+  if (!productName || !oneLiner) return null;
+
+  return {
+    productName,
+    oneLiner,
+    targetAudience: sanitizeUserInput(typeof raw.targetAudience === "string" ? raw.targetAudience : "", 150),
+    pricingModel: sanitizeUserInput(typeof raw.pricingModel === "string" ? raw.pricingModel : "", 150),
+  };
+}
+
+function sanitizeHistory(input: unknown): TurnExchange[] {
+  if (!Array.isArray(input)) return [];
+  const validIds = new Set(JURORS.map((j) => j.id));
+  const result: TurnExchange[] = [];
+
+  for (const item of input.slice(0, MAX_HISTORY_ITEMS)) {
+    if (!item || typeof item !== "object") continue;
+    const raw = item as Record<string, unknown>;
+    if (typeof raw.jurorId !== "string" || !validIds.has(raw.jurorId as JurorConfig["id"])) continue;
+
+    const delta = Number(raw.scoreDelta);
+    const conviction = Number(raw.resultingConviction);
+
+    result.push({
+      jurorId: raw.jurorId as JurorConfig["id"],
+      objection: sanitizeUserInput(typeof raw.objection === "string" ? raw.objection : "", 400),
+      userResponse: sanitizeUserInput(typeof raw.userResponse === "string" ? raw.userResponse : "", 600),
+      jurorReaction: sanitizeUserInput(typeof raw.jurorReaction === "string" ? raw.jurorReaction : "", 400),
+      scoreDelta: Number.isFinite(delta) ? Math.max(-35, Math.min(40, Math.round(delta))) : 0,
+      resultingConviction: Number.isFinite(conviction) ? Math.max(0, Math.min(100, Math.round(conviction))) : 50,
+      isFatal: Boolean(raw.isFatal),
+      timestamp: typeof raw.timestamp === "number" && Number.isFinite(raw.timestamp) ? raw.timestamp : Date.now(),
+    });
+  }
+
+  return result;
+}
+
+function sanitizeJurorStates(input: unknown): Record<string, { conviction: number }> {
+  const safe: Record<string, { conviction: number }> = {};
+  if (!input || typeof input !== "object") return safe;
+  const raw = input as Record<string, unknown>;
+
+  for (const juror of JURORS) {
+    const entry = raw[juror.id];
+    if (entry && typeof entry === "object") {
+      const conv = Number((entry as { conviction?: unknown }).conviction);
+      safe[juror.id] = {
+        conviction: Number.isFinite(conv) ? Math.max(0, Math.min(100, Math.round(conv))) : juror.initialConviction,
+      };
+    }
+  }
+  return safe;
 }
 
 async function callServerGemini(key: string, prompt: string, opts: GenerateOptions): Promise<ProviderCallResult> {
@@ -137,6 +226,10 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    if (!isAllowedRequestOrigin(req)) {
+      return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
+    }
+
     const contentLength = Number(req.headers.get("content-length") || 0);
     if (contentLength > MAX_BODY_BYTES) {
       return NextResponse.json({ error: "Payload too large" }, { status: 413 });
@@ -147,24 +240,26 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Payload too large" }, { status: 413 });
     }
 
-    const body = JSON.parse(rawText);
-    const { action, juror, pitch, objection, userResponse, history, jurorStates, lang } = body as {
-      action?: string;
-      juror?: JurorConfig;
-      pitch?: PitchData;
-      objection?: string;
-      userResponse?: string;
-      history?: TurnExchange[];
-      jurorStates?: Record<string, { conviction: number }>;
-      lang?: string;
-      currentConviction?: unknown;
-    };
-
-    const targetLang: Language = lang === "tr" ? "tr" : "en";
+    const body = JSON.parse(rawText) as Record<string, unknown>;
+    const action = typeof body.action === "string" ? body.action : "";
+    const targetLang: Language = body.lang === "tr" ? "tr" : "en";
     const rawConviction = Number(body.currentConviction);
     const currentConviction = Number.isFinite(rawConviction)
       ? Math.max(0, Math.min(100, rawConviction))
       : 50;
+
+    if (
+      action !== "generate_objection" &&
+      action !== "evaluate_response" &&
+      action !== "generate_verdict"
+    ) {
+      return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+    }
+
+    const safePitch = sanitizePitch(body.pitch);
+    if (!safePitch) {
+      return NextResponse.json({ error: "Missing or invalid pitch data" }, { status: 400 });
+    }
 
     const hasServerKeys = Boolean(
       process.env.GEMINI_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim()
@@ -177,7 +272,7 @@ export async function POST(req: NextRequest) {
     let quotaRemaining = 0;
     let quotaLimit = 0;
 
-    if (hasServerKeys && (action === "generate_objection" || action === "evaluate_response" || action === "generate_verdict")) {
+    if (hasServerKeys) {
       const ip = extractClientIp(req.headers);
       const quota = await checkAndConsumeFreeAiQuota(ip);
       quotaRemaining = quota.remaining;
@@ -191,12 +286,13 @@ export async function POST(req: NextRequest) {
 
     // 1. Action: Generate initial objection
     if (action === "generate_objection") {
-      if (!juror || !pitch) {
-        return NextResponse.json({ error: "Missing juror or pitch data" }, { status: 400 });
+      const canonicalJuror = resolveCanonicalJuror(body.juror ?? { id: body.jurorId });
+      if (!canonicalJuror) {
+        return NextResponse.json({ error: "Invalid juror" }, { status: 400 });
       }
 
       if (canUseServerAi) {
-        const prompt = buildObjectionPrompt(juror, pitch, targetLang);
+        const prompt = buildObjectionPrompt(canonicalJuror, safePitch, targetLang);
         const result = await generateWithServerKeys(prompt, { maxTokens: 250, temperature: 0.8 });
         if (result.text) {
           return NextResponse.json({
@@ -209,7 +305,7 @@ export async function POST(req: NextRequest) {
         fallbackReason = result.errorType === "rate_limited" ? "rate_limited" : "provider_error";
       }
 
-      const objectionText = simulateInitialObjection(juror, pitch, targetLang);
+      const objectionText = simulateInitialObjection(canonicalJuror, safePitch, targetLang);
       return NextResponse.json({
         objection: objectionText,
         mode: "offline",
@@ -221,16 +317,23 @@ export async function POST(req: NextRequest) {
 
     // 2. Action: Evaluate user counter-response
     if (action === "evaluate_response") {
-      if (!juror || !pitch || !userResponse) {
+      const canonicalJuror = resolveCanonicalJuror(body.juror ?? { id: body.jurorId });
+      const cleanUserResponse = sanitizeUserInput(
+        typeof body.userResponse === "string" ? body.userResponse : "",
+        1000
+      );
+      if (!canonicalJuror || !cleanUserResponse) {
         return NextResponse.json({ error: "Missing evaluation inputs" }, { status: 400 });
       }
 
-      const cleanUserResponse = sanitizeUserInput(userResponse, 1000);
-      const cleanObjection = sanitizeUserInput(typeof objection === "string" ? objection : "", 600);
+      const cleanObjection = sanitizeUserInput(
+        typeof body.objection === "string" ? body.objection : "",
+        600
+      );
 
       if (canUseServerAi) {
         const prompt = buildEvaluationPrompt(
-          juror,
+          canonicalJuror,
           cleanObjection,
           cleanUserResponse,
           currentConviction,
@@ -265,8 +368,8 @@ export async function POST(req: NextRequest) {
       }
 
       const simResult = simulateEvaluation(
-        juror,
-        pitch,
+        canonicalJuror,
+        safePitch,
         cleanObjection,
         cleanUserResponse,
         currentConviction,
@@ -282,49 +385,51 @@ export async function POST(req: NextRequest) {
     }
 
     // 3. Action: Generate final verdict dossier
-    if (action === "generate_verdict") {
-      if (!pitch) {
-        return NextResponse.json({ error: "Missing pitch data" }, { status: 400 });
-      }
-      const boundedHistory = Array.isArray(history) ? history.slice(0, MAX_HISTORY_ITEMS) : [];
-      const safeStates = jurorStates && typeof jurorStates === "object" ? jurorStates : {};
-      const baseSummary = simulateVerdict(pitch, boundedHistory, safeStates, targetLang);
+    const boundedHistory = sanitizeHistory(body.history);
+    const safeStates = sanitizeJurorStates(body.jurorStates);
+    const baseSummary = simulateVerdict(safePitch, boundedHistory, safeStates, targetLang);
 
-      if (canUseServerAi && boundedHistory.length > 0) {
-        const prompt = buildVerdictPrompt(pitch, boundedHistory, safeStates, targetLang);
-        const result = await generateWithServerKeys(prompt, {
-          json: true,
-          maxTokens: 400,
-          temperature: 0.65,
-        });
-        if (result.text) {
-          try {
-            const parsed = JSON.parse(result.text);
-            return NextResponse.json({
-              ...baseSummary,
-              valuationVerdict: sanitizeUserInput(String(parsed.valuationVerdict || baseSummary.valuationVerdict), 140),
-              lethalVulnerability: sanitizeUserInput(String(parsed.lethalVulnerability || baseSummary.lethalVulnerability), 320),
-              strategicRemedy: sanitizeUserInput(String(parsed.strategicRemedy || baseSummary.strategicRemedy), 320),
-              mode: "server-ai",
-              quotaRemaining,
-              quotaLimit,
-            });
-          } catch {
-            fallbackReason = "provider_error";
-          }
+    if (canUseServerAi && boundedHistory.length > 0) {
+      const prompt = buildVerdictPrompt(safePitch, boundedHistory, safeStates, targetLang);
+      const result = await generateWithServerKeys(prompt, {
+        json: true,
+        maxTokens: 400,
+        temperature: 0.65,
+      });
+      if (result.text) {
+        try {
+          const parsed = JSON.parse(result.text);
+          return NextResponse.json({
+            ...baseSummary,
+            valuationVerdict: sanitizeUserInput(
+              String(parsed.valuationVerdict || baseSummary.valuationVerdict),
+              140
+            ),
+            lethalVulnerability: sanitizeUserInput(
+              String(parsed.lethalVulnerability || baseSummary.lethalVulnerability),
+              320
+            ),
+            strategicRemedy: sanitizeUserInput(
+              String(parsed.strategicRemedy || baseSummary.strategicRemedy),
+              320
+            ),
+            mode: "server-ai",
+            quotaRemaining,
+            quotaLimit,
+          });
+        } catch {
+          fallbackReason = "provider_error";
         }
       }
-
-      return NextResponse.json({
-        ...baseSummary,
-        mode: "offline",
-        fallbackReason,
-        quotaRemaining,
-        quotaLimit,
-      });
     }
 
-    return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+    return NextResponse.json({
+      ...baseSummary,
+      mode: "offline",
+      fallbackReason,
+      quotaRemaining,
+      quotaLimit,
+    });
   } catch {
     return NextResponse.json({ error: "Internal processing error" }, { status: 500 });
   }

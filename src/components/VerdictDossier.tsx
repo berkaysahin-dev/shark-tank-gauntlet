@@ -9,6 +9,7 @@ import { SharkAvatar } from "./SharkAvatar";
 import { playTurnTick } from "@/lib/audio";
 import { formatPercent } from "@/lib/utils";
 import { downloadRoastCardPng } from "@/lib/roastCard";
+import { getClientSiteUrl, REPO_URL } from "@/config/site";
 
 interface VerdictDossierProps {
   pitch: PitchData;
@@ -37,7 +38,8 @@ export const VerdictDossier: React.FC<VerdictDossierProps> = ({
     JURORS.length,
     verdict.averageConviction,
     verdict.valuationVerdict,
-    verdict.lethalVulnerability
+    verdict.lethalVulnerability,
+    getClientSiteUrl()
   );
 
   const handleCopyShare = () => {
@@ -322,7 +324,7 @@ export const VerdictDossier: React.FC<VerdictDossierProps> = ({
 
             <div className="flex items-center justify-center sm:justify-start">
               <a
-                href="https://github.com/berkaysahin-dev/shark-tank-gauntlet"
+                href={REPO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 text-xs text-muted hover:text-foreground transition-colors"

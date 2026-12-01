@@ -73,7 +73,7 @@ export interface Translations {
     starOnGithub: string;
     copied: string;
     resetButton: string;
-    shareTemplate: (name: string, convinced: number, total: number, avg: number, verdict: string, vuln: string) => string;
+    shareTemplate: (name: string, convinced: number, total: number, avg: number, verdict: string, vuln: string, siteUrl?: string) => string;
   };
   byokModal: {
     title: string;
@@ -179,8 +179,8 @@ export const translations: Record<Language, Translations> = {
       starOnGithub: "Star on GitHub",
       copied: "Copied!",
       resetButton: "Try Another Pitch",
-      shareTemplate: (name, convinced, total, avg, verdict, vuln) =>
-        `I pitched ${name} to The Gauntlet.\nResult: ${convinced}/${total} judges convinced (Average Score: ${avg}%)\nVerdict: ${verdict}\nMain Weak Spot: ${vuln}\n\nTest your startup idea here:\nhttps://gauntlet.berkaysahin.net`,
+      shareTemplate: (name, convinced, total, avg, verdict, vuln, siteUrl = "https://gauntlet.berkaysahin.net") =>
+        `I pitched ${name} to The Gauntlet.\nResult: ${convinced}/${total} judges convinced (Average Score: ${avg}%)\nVerdict: ${verdict}\nMain Weak Spot: ${vuln}\n\nTest your startup idea here:\n${siteUrl}`,
     },
     byokModal: {
       title: "API Keys (Optional)",
@@ -286,8 +286,8 @@ export const translations: Record<Language, Translations> = {
       starOnGithub: "GitHub'da Yıldızla",
       copied: "Kopyalandı!",
       resetButton: "Yeni Fikir Test Et",
-      shareTemplate: (name, convinced, total, avg, verdict, vuln) =>
-        `${name} fikrimi The Gauntlet jürisine sundum.\nSonuç: ${convinced}/${total} jüri ikna oldu (Ortalama: %${avg})\nKarar: ${verdict}\nEn Zayıf Nokta: ${vuln}\n\nSen de fikrini ücretsiz test et:\nhttps://gauntlet.berkaysahin.net`,
+      shareTemplate: (name, convinced, total, avg, verdict, vuln, siteUrl = "https://gauntlet.berkaysahin.net") =>
+        `${name} fikrimi The Gauntlet jürisine sundum.\nSonuç: ${convinced}/${total} jüri ikna oldu (Ortalama: %${avg})\nKarar: ${verdict}\nEn Zayıf Nokta: ${vuln}\n\nSen de fikrini ücretsiz test et:\n${siteUrl}`,
     },
     byokModal: {
       title: "API Anahtarları (İsteğe Bağlı)",
